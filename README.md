@@ -52,6 +52,7 @@ ai-agent/
 
 ## 관련 문서
 
+- [확보 하드웨어 상세 사양](docs/HARDWARE_SPECS.md)
 - [하드웨어 구성·목표 사양·개발 계획](docs/DEVELOPMENT_PLAN.md)
 - [USB 카메라 사용자 추적 실험과 실행 방법](docs/VISION_TRACKING.md)
 - [프로젝트 기획과 개발 방향](PROJECT_OVERVIEW.md)
