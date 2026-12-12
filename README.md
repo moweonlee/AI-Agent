@@ -51,6 +51,7 @@ ai-agent/
 
 ## 관련 문서
 
+- [하드웨어 구성·목표 사양·개발 계획](docs/DEVELOPMENT_PLAN.md)
 - [USB 카메라 사용자 추적 실험과 실행 방법](docs/VISION_TRACKING.md)
 - [프로젝트 기획과 개발 방향](PROJECT_OVERVIEW.md)
 - [부품 구매 및 빌드 로그](project_build_log.md)
