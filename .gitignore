@@ -1,0 +1,17 @@
+# Local OS images, SD configuration backups, and diagnostics
+/downloads/
+/.github/modernize/.runtime/
+
+# Python environments and generated files
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Local credentials and generated logs
+.env
+.env.*
+!.env.example
+*.log

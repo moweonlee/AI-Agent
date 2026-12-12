@@ -1,0 +1,5 @@
+# Direct dependencies imported by the upstream base_ctrl.py.
+# Reference only: no packages are installed by preparing this project.
+pyserial>=3.5
+PyYAML
+numpy

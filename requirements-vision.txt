@@ -1,0 +1,4 @@
+# On Raspberry Pi OS use apt packages python3-opencv and python3-flask.
+# For a separate pip environment install this file instead; do not mix OpenCV wheels.
+opencv-contrib-python>=4.10,<5
+Flask>=3.1,<4

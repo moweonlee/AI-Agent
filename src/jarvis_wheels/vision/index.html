@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jarvis-Wheels 카메라 디버거</title>
+<style>
+:root{color-scheme:dark;--bg:#0c141d;--panel:#14212e;--line:#2c4053;--text:#eef5fa;--muted:#b4c7d8;--accent:#90ebc2;--blue:#78c4ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,sans-serif}main{max-width:1320px;margin:28px auto;padding:0 22px}header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}h1{font-size:27px;margin:0}h2{font-size:18px;margin:0 0 12px}p{color:var(--muted);margin:8px 0}.eyebrow{font-size:14px;color:var(--accent);letter-spacing:.06em}.badge{background:#173b31;color:var(--accent);border:1px solid #315848;border-radius:20px;padding:7px 14px;font-size:14px;white-space:nowrap}.layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(290px,1fr);gap:18px}.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}.card-title{display:flex;justify-content:space-between;align-items:center;gap:12px}.sub{font-size:14px;color:var(--muted)}canvas{display:block;width:100%;height:auto;background:#060b12;border-radius:8px}#view{touch-action:none;cursor:crosshair;border:1px solid #34506c}#zoom{aspect-ratio:1.5;image-rendering:pixelated}.controls{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}button{font:inherit;border:1px solid #42576b;border-radius:7px;background:#1c3042;color:var(--text);padding:9px 13px;cursor:pointer}button:hover{border-color:var(--blue)}button[aria-pressed=true]{background:var(--accent);color:#10251c;border-color:var(--accent)}button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:3px}.metric{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.score{font-size:40px;font-weight:650;font-variant-numeric:tabular-nums}.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}.stat{background:#0e1a25;border-radius:8px;padding:12px}.stat strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}.stat span{font-size:14px;color:var(--muted)}#trend{height:90px;border:1px solid var(--line);margin:10px 0}.row{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}.row span{color:var(--muted)}.row b{font-weight:500;text-align:right;overflow-wrap:anywhere;max-width:70%}.steps{padding-left:22px;color:var(--muted)}.steps li{padding:4px 0}#message{min-height:26px;color:#ffd486}#camera-error{color:#ffad9b;white-space:pre-wrap}label{display:flex;align-items:center;gap:12px;margin:10px 0}input[type=range]{flex:1;min-width:90px}footer{color:var(--muted);font-size:14px;margin:18px 0 30px}.legend{display:flex;gap:18px;color:var(--muted);font-size:14px;margin-top:8px}.legend i{display:inline-block;width:10px;height:10px;margin-right:5px}.connection-error{background:#43241d;border-color:#815044;color:#ffc3a5}@media(max-width:850px){.layout{grid-template-columns:1fr}header{align-items:flex-start}h1{font-size:23px}main{padding:0 12px}.card{padding:14px}}
+</style>
+<main>
+<header><div><div class="eyebrow">JARVIS-WHEELS / VISION LAB</div><h1>초점 조절과 사용자 추적</h1><p>초점 링을 직접 돌리면서 확대 영상과 선명도 변화를 확인하세요.</p></div><div id="connection" class="badge">연결 확인 중</div></header>
+<div class="card"><h2>자동 재탐색</h2><div id="reacquisition" role="status" aria-live="polite">대상 지정 대기</div><p class="sub">처음 선택한 외형을 기억해 재탐색합니다. 비슷한 후보가 3회 연속 확인되면 추적을 재개합니다. 얼굴 신원 확인은 아니며 자세·조명 변화가 크면 다시 지정해야 합니다. 추적 초기화를 누르면 기억을 지웁니다.</p></div>
+<div class="layout"><section>
+<div class="card"><div class="card-title"><h2>실시간 카메라</h2><span class="sub" id="frame-size">영상 대기</span></div>
+<canvas id="view" width="640" height="480" aria-label="카메라 영상. 선택한 모드에 따라 영역을 드래그하세요."></canvas>
+<div class="legend"><span><i style="background:var(--blue)"></i>초점 확인 영역</span><span><i style="background:var(--accent)"></i>추적 대상</span></div>
+<div class="controls"><button id="focus-mode" aria-pressed="true">초점 영역 선택</button><button id="track-mode" aria-pressed="false">추적 대상 선택</button><button id="center-focus">초점 영역 중앙으로</button></div>
+<p id="mode-tip">글자나 무늬가 있는 부분을 드래그해 초점을 비교할 영역을 정하세요.</p><div id="message" role="status" aria-live="polite"></div><div id="camera-error" role="alert"></div></div>
+<div class="card"><h2>초점 맞추는 순서</h2><ol class="steps"><li>카메라를 사용할 거리의 글자나 무늬가 있는 대상을 향하게 놓으세요.</li><li>파란 영역을 지정한 뒤 렌즈의 초점 링을 조금씩 돌리세요.</li><li>확대 영상에서 경계가 또렷해지고 선명도 수치가 높아지는 위치를 찾으세요.</li><li>초점을 맞춘 뒤 ‘추적 대상 선택’으로 전환해 사람의 몸통을 지정하세요.</li></ol><p class="sub">같은 장면·영역·조명에서 비교하세요. 움직임, 노이즈, 노출 변화도 수치에 영향을 줍니다. 렌즈를 원격으로 움직이는 기능은 아닙니다.</p></div>
+<div class="card"><h2>대상 위치와 이동 방향</h2><canvas id="motion-map" width="640" height="480" aria-label="대상 이동 경로와 방향"></canvas><div class="stats"><div class="stat"><strong id="target-position">—</strong><span>현재 화면 위치</span></div><div class="stat"><strong id="target-motion">—</strong><span>화면에서 이동하는 방향</span></div></div><div class="row"><span>중앙 정렬 참고</span><b id="alignment">대상 선택 대기</b></div><div class="row"><span>화면상 속도</span><b id="motion-speed">—</b></div><p class="sub">추적 대상 선택 → 몸통을 드래그하세요. 주황색은 최근 3초 경로, 화살표는 이동 방향입니다. 카메라 움직임도 영향을 줍니다. 실제 거리·전후 이동은 판단하지 않으며 모터는 동작하지 않습니다.</p></div>
+</section><aside>
+<div class="card"><div class="card-title"><h2>초점 영역 확대</h2><span class="sub">디지털 확대</span></div><canvas id="zoom" width="600" height="400" aria-label="선택한 초점 영역의 확대 영상"></canvas><label for="zoom-level">확대 배율 <input id="zoom-level" type="range" min="1" max="4" step="1" value="1"><output id="zoom-label">1×</output></label><p class="sub">원본에 없는 세부 정보가 추가되지는 않습니다.</p></div>
+<div class="card"><h2>상대 선명도</h2><div class="metric"><strong id="focus-score" class="score">—</strong><span id="best-score" class="sub">최고 —</span></div><canvas id="trend" width="600" height="100" aria-label="최근 선명도 변화 그래프"></canvas><p class="sub">Laplacian 분산 · 높을수록 경계 성분이 많음 · 절대 합격 기준 없음</p><button id="reset-reference">비교 기록 초기화</button><div class="stats"><div class="stat"><strong id="brightness">—</strong><span>밝기 평균 / 255</span></div><div class="stat"><strong id="contrast">—</strong><span>명암 변화</span></div></div><p class="sub" id="exposure">영상 측정 대기</p></div>
+<div class="card"><h2>추적 진행 상태</h2><div id="tracking-state" class="badge">영상 대기</div><div class="stats"><div class="stat"><strong id="fps">—</strong><span>실측 처리 FPS</span></div><div class="stat"><strong id="age">—</strong><span>프레임 경과 시간</span></div></div><div class="row"><span>대상 중심 X</span><b id="target-x">—</b></div><div class="row"><span>중앙 기준 좌우 오차</span><b id="target-error">—</b></div><div class="row"><span>프레임 처리</span><b id="processing">—</b></div><div class="row"><span>입력 형식</span><b id="capture">—</b></div><div class="row"><span>처리 프레임</span><b id="frame-count">—</b></div><div class="row"><span>카메라 오류·재시도</span><b id="reconnects">—</b></div><button id="reset-track">추적 초기화</button><p class="sub">사람의 신원을 식별하지 않습니다. 놓치면 자동 재탐색합니다. 잘못 따라가면 초기화하고 다시 지정하세요.</p></div>
+</aside></div><footer><span id="device">V4L2 카메라 확인 중</span><br>CSRT 영상 추적 실험 · 실제 거리 측정 없음 · 모터 제어 없음</footer>
+</main>
+<script>
+const $=s=>document.querySelector(s),canvas=$('#view'),ctx=canvas.getContext('2d');
+const zoom=$('#zoom'),zctx=zoom.getContext('2d'),trend=$('#trend'),tctx=trend.getContext('2d');
+let start=null,dragging=false,bitmap=null,mode='focus',focusBox=[.3,.3,.4,.4];
+function point(e){const r=canvas.getBoundingClientRect();return [Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))]}
+function paint(){if(bitmap)ctx.drawImage(bitmap,0,0,canvas.width,canvas.height)}
+function paintZoom(){
+ zctx.clearRect(0,0,zoom.width,zoom.height);if(!bitmap)return;
+ const [x,y,w,h]=focusBox,n=Number($('#zoom-level').value),sw=w*bitmap.width/n,sh=h*bitmap.height/n;
+ const sx=(x+w/2)*bitmap.width-sw/2,sy=(y+h/2)*bitmap.height-sh/2,scale=Math.min(zoom.width/sw,zoom.height/sh),dw=sw*scale,dh=sh*scale;
+ zctx.imageSmoothingEnabled=false;zctx.drawImage(bitmap,sx,sy,sw,sh,(zoom.width-dw)/2,(zoom.height-dh)/2,dw,dh);
+}
+function graph(values){
+ tctx.clearRect(0,0,trend.width,trend.height);if(!values.length)return;
+ const hi=Math.max(1,...values)*1.1;
+ tctx.fillStyle='#b4c7d8';tctx.font='14px system-ui';tctx.fillText(hi.toFixed(0),5,16);tctx.fillText('0',5,trend.height-4);tctx.fillText('최근 '+values.length+' 프레임',trend.width-125,16);
+ tctx.strokeStyle='#90ebc2';tctx.lineWidth=2;tctx.beginPath();
+ values.forEach((v,i)=>{const x=5+i*(trend.width-10)/Math.max(1,values.length-1),y=trend.height-7-v/hi*(trend.height-14);i?tctx.lineTo(x,y):tctx.moveTo(x,y)});tctx.stroke();
+}
+function clearImage(){if(bitmap)bitmap.close();bitmap=null;ctx.clearRect(0,0,canvas.width,canvas.height);zctx.clearRect(0,0,zoom.width,zoom.height)}
+async function command(url,data){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data||{})});const body=await r.json();if(!r.ok)throw Error(body.error||'요청 실패');return body}
+function setMode(next){mode=next;$('#focus-mode').setAttribute('aria-pressed',String(mode==='focus'));$('#track-mode').setAttribute('aria-pressed',String(mode==='track'));$('#mode-tip').textContent=mode==='focus'?'글자나 무늬가 있는 부분을 드래그해 초점을 비교할 영역을 정하세요.':'사람이 잠시 멈춘 상태에서 몸통을 드래그해 추적 대상을 지정하세요.';$('#message').textContent=''}
+$('#focus-mode').onclick=()=>setMode('focus');$('#track-mode').onclick=()=>setMode('track');
+$('#zoom-level').oninput=()=>{$('#zoom-label').textContent=$('#zoom-level').value+'×';paintZoom()};
+canvas.addEventListener('pointerdown',e=>{if(!bitmap)return;dragging=true;start=point(e);canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!dragging)return;paint();const p=point(e);ctx.strokeStyle=mode==='focus'?'#78c4ff':'#90ebc2';ctx.lineWidth=2;ctx.strokeRect(start[0]*canvas.width,start[1]*canvas.height,(p[0]-start[0])*canvas.width,(p[1]-start[1])*canvas.height)});
+canvas.addEventListener('pointerup',async e=>{
+ if(!dragging)return;const p=point(e),a=start;dragging=false;start=null;
+ const box=[Math.min(a[0],p[0]),Math.min(a[1],p[1]),Math.abs(p[0]-a[0]),Math.abs(p[1]-a[1])];
+ try{await command(mode==='focus'?'/api/focus':'/api/target',{bbox:box});if(mode==='focus'){focusBox=box;paintZoom()}$('#message').textContent=mode==='focus'?'초점 영역과 비교 기록을 갱신했습니다.':'추적 대상을 지정했습니다.'}catch(err){$('#message').textContent=err.message}
+});
+canvas.addEventListener('pointercancel',()=>{dragging=false;start=null;paint()});
+$('#center-focus').onclick=async()=>{try{await command('/api/focus',{bbox:[.3,.3,.4,.4]});focusBox=[.3,.3,.4,.4];paintZoom();$('#message').textContent='초점 영역을 중앙으로 설정했습니다.'}catch(e){$('#message').textContent=e.message}};
+$('#reset-reference').onclick=async()=>{try{await command('/api/focus/reset');$('#message').textContent='선명도 비교 기록을 초기화했습니다.'}catch(e){$('#message').textContent=e.message}};
+$('#reset-track').onclick=async()=>{try{await command('/api/reset');$('#message').textContent='추적을 초기화했습니다.'}catch(e){$('#message').textContent=e.message}};
+const names={starting:'시작 중',idle:'대상 지정 대기',tracking:'추적 중',searching:'대상 상실 · 자동 재탐색 중',lost:'대상 상실 · 재지정 필요',camera_error:'카메라 오류',stale:'영상 갱신 중단'};
+const motionMap=$('#motion-map'),mctx=motionMap.getContext('2d');
+const directions={measuring:'측정 중',stationary:'정지',left:'← 왼쪽',right:'오른쪽 →',up:'↑ 위쪽',down:'↓ 아래쪽',up_left:'↖ 왼쪽 위',up_right:'↗ 오른쪽 위',down_left:'↙ 왼쪽 아래',down_right:'↘ 오른쪽 아래'};
+function showMotion(target){
+ const w=motionMap.width,h=motionMap.height;
+ mctx.clearRect(0,0,w,h);mctx.fillStyle='#173b31';mctx.fillRect(w*.44,0,w*.12,h);
+ mctx.strokeStyle='#42576b';mctx.setLineDash([6,6]);mctx.beginPath();mctx.moveTo(w/2,0);mctx.lineTo(w/2,h);mctx.stroke();mctx.setLineDash([]);
+ mctx.fillStyle='#b4c7d8';mctx.font='18px system-ui';mctx.fillText('왼쪽',12,27);mctx.fillText('중앙',w/2-20,27);mctx.fillText('오른쪽',w-70,27);
+ $('#target-position').textContent=target?({left:'왼쪽',right:'오른쪽',aligned:'중앙'}[target.alignment.horizontal]):'—';
+ $('#target-motion').textContent=target?directions[target.motion.direction]:'—';
+ $('#alignment').textContent=target?({left:'좌측으로 정렬 필요',right:'우측으로 정렬 필요',aligned:'중앙 유지'}[target.alignment.horizontal]):'대상 없음 · 대기';
+ $('#motion-speed').textContent=target&&target.motion.vx!==null?`가로 ${(target.motion.vx*100).toFixed(1)}%/s · 세로 ${(target.motion.vy*100).toFixed(1)}%/s`:'—';
+ if(!target)return;
+ const m=target.motion,x=target.center_x*w,y=target.center_y*h;
+ mctx.strokeStyle='#ffd486';mctx.lineWidth=3;mctx.beginPath();m.trail.forEach((p,i)=>i?mctx.lineTo(p[0]*w,p[1]*h):mctx.moveTo(p[0]*w,p[1]*h));mctx.stroke();
+ if(!['measuring','stationary'].includes(m.direction)){
+  const dx=Math.max(-w*.2,Math.min(w*.2,m.vx*w*.5)),dy=Math.max(-h*.2,Math.min(h*.2,m.vy*h*.5));
+  const ex=Math.max(8,Math.min(w-8,x+dx)),ey=Math.max(8,Math.min(h-8,y+dy)),angle=Math.atan2(ey-y,ex-x);
+  mctx.beginPath();mctx.moveTo(x,y);mctx.lineTo(ex,ey);mctx.lineTo(ex-12*Math.cos(angle-.5),ey-12*Math.sin(angle-.5));mctx.moveTo(ex,ey);mctx.lineTo(ex-12*Math.cos(angle+.5),ey-12*Math.sin(angle+.5));mctx.stroke();
+ }
+ mctx.fillStyle='#90ebc2';mctx.beginPath();mctx.arc(x,y,7,0,Math.PI*2);mctx.fill();
+}
+function showStatus(s){
+ const r=s.reacquisition,reason={not_selected:'대상 지정 대기',insufficient_texture:'외형 특징 부족 · 무늬가 있는 영역으로 다시 지정',ready:'외형 기억 완료',no_match:'일치하는 외형 찾는 중',ambiguous:'비슷한 후보 여러 개 · 대기',confirming:'후보 연속 확인 중',reacquired:'자동 추적 재개',resolution_changed:'입력 해상도 변경 · 다시 지정'};
+ $('#reacquisition').textContent=['stale','camera_error'].includes(s.state)?'영상 연결 확인 필요':`${reason[r.reason]||r.reason} · 유사도 ${r.score===null?'—':r.score.toFixed(2)} · 확인 ${r.confirmation_hits}/${r.required_hits} · 재획득 ${r.count}회`;
+ showMotion(s.target);
+ const fresh=s.frame_age_seconds!==null&&s.frame_age_seconds<=2,ready=fresh&&!['camera_error','stale'].includes(s.state);
+ $('#connection').textContent=ready?'영상 연결됨':names[s.state]||s.state;$('#connection').classList.toggle('connection-error',!ready);
+ $('#tracking-state').textContent=names[s.state]||s.state;$('#frame-size').textContent=s.width?`${s.width} × ${s.height}`:'영상 대기';
+ $('#fps').textContent=s.fps;$('#age').textContent=s.frame_age_seconds===null?'—':`${Math.round(s.frame_age_seconds*1000)} ms`;
+ $('#target-x').textContent=s.target?s.target.center_x.toFixed(3):'—';$('#target-error').textContent=s.target?s.target.horizontal_error.toFixed(3):'—';
+ $('#processing').textContent=`${s.processing_ms} ms`;$('#frame-count').textContent=s.frame_id;$('#reconnects').textContent=s.reconnect_count;
+ $('#capture').textContent=`${s.capture.fourcc||'—'} / 카메라 보고 ${s.capture.fps||'—'} FPS`;
+ $('#device').textContent=s.device||'V4L2 카메라 탐색 중';$('#camera-error').textContent=s.error||'';
+ const f=s.focus,m=f.metrics;focusBox=f.bbox;
+ $('#focus-score').textContent=m?m.score.toFixed(1):'—';$('#best-score').textContent=f.best_score===null?'최고 —':`최고 ${f.best_score.toFixed(1)}`;
+ $('#brightness').textContent=m?m.brightness.toFixed(0):'—';$('#contrast').textContent=m?m.contrast.toFixed(1):'—';
+ $('#exposure').textContent=m?`어두운 픽셀 ${m.dark_percent}% · 밝게 포화된 픽셀 ${m.bright_percent}%`:'영상 측정 대기';graph(f.history);
+}
+async function tick(){
+ try{
+  const r=await fetch('/api/status');if(!r.ok)throw Error('상태 조회 실패');showStatus(await r.json());
+  if(!dragging){const f=await fetch('/frame.jpg');if(f.ok){const next=await createImageBitmap(await f.blob());if(!dragging){if(bitmap)bitmap.close();bitmap=next;if(canvas.width!==next.width||canvas.height!==next.height){canvas.width=next.width;canvas.height=next.height}paint();paintZoom()}else next.close()}else clearImage()}
+ }catch(e){
+  $('#reacquisition').textContent='서버 연결 확인 필요';
+  showMotion(null);
+  $('#connection').textContent='서버 연결 끊김';$('#connection').classList.add('connection-error');$('#tracking-state').textContent='진행 상태 확인 불가';$('#camera-error').textContent=e.message;
+  for(const id of ['focus-score','brightness','contrast','fps','age','target-x','target-error'])$('#'+id).textContent='—';$('#best-score').textContent='최고 —';graph([]);clearImage();
+ }
+ setTimeout(tick,120);
+}
+tick();
+</script>
+</html>
